@@ -1,0 +1,11 @@
+# Private database connection
+db.php
+
+# Temporary admin account creator
+create_admin.php
+
+# Environment secrets
+.env
+
+# Logs and backups
+*.log

@@ -1,0 +1,274 @@
+/* GENERAL PAGE DESIGN */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f7fb;
+    color: #263445;
+    margin: 0;
+    padding: 25px;
+}
+
+/* HEADINGS */
+h1 {
+    color: #1e3a5f;
+    margin-bottom: 10px;
+}
+
+h2 {
+    color: #345779;
+}
+
+/* NAVIGATION */
+nav {
+    background-color: #1e3a5f;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 25px;
+}
+
+nav a {
+    color: white;
+    text-decoration: none;
+    margin-right: 20px;
+    font-weight: bold;
+}
+
+nav a:hover {
+    color: #79d6b0;
+}
+
+/* Table Design */
+
+table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background-color: white;
+    margin-top: 20px;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+th {
+    background-color: #1e3a5f;
+    color: white;
+    padding: 15px;
+    text-align: left;
+    font-size: 14px;
+}
+
+td {
+    padding: 14px 15px;
+    border-bottom: 1px solid #e8edf2;
+    font-size: 14px;
+}
+
+/* Alternating row colors */
+tbody tr:nth-child(even) {
+    background-color: #f7f9fc;
+}
+
+/* Hover effect */
+tbody tr:hover {
+    background-color: #eaf3fc;
+}
+
+/* Remove bottom border from last row */
+tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* BUTTONS */
+button {
+    background-color: #2878c8;
+    color: white;
+    border: none;
+    padding: 9px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+button:hover {
+    background-color: #185b9e;
+}
+
+/* LINKS */
+a {
+    color: #2878c8;
+}
+
+/* FORMS */
+input,
+select,
+textarea {
+    padding: 10px;
+    border: 1px solid #ccd5df;
+    border-radius: 5px;
+    margin: 5px 0 15px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: 2px solid #8bbbea;
+}
+
+/* ADD BUTTON */
+.button-link {
+    display: inline-block;
+    background-color: #16875a;
+    color: white;
+    text-decoration: none;
+    padding: 10px 16px;
+    border-radius: 5px;
+    font-weight: bold;
+}
+
+.button-link:hover {
+    background-color: #106b45;
+}
+
+/* Status Badges */
+
+.status-badge {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+/* Borrowed - Orange */
+.status-badge.borrowed {
+    background-color: #fff0d6;
+    color: #a65c00;
+}
+
+/* Returned - Green */
+.status-badge.returned {
+    background-color: #d9f5e5;
+    color: #147a42;
+}
+
+/* Overdue - Red */
+.status-badge.overdue {
+    background-color: #ffe0e0;
+    color: #c62828;
+}
+
+/* Responsive Table Wrapper */
+
+.table-container {
+    width: 100%;
+    overflow-x: auto;
+    margin-top: 15px;
+    border-radius: 10px;
+}
+
+/* Form Design */
+
+.form-card {
+    background-color: white;
+    padding: 25px;
+    border-radius: 10px;
+    max-width: 600px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    margin: 20px 0;
+}
+
+.form-card label {
+    display: block;
+    font-weight: bold;
+    margin-top: 12px;
+    margin-bottom: 5px;
+    color: #345779;
+}
+
+.form-card input,
+.form-card select,
+.form-card textarea {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #ccd5df;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.form-card button {
+    margin-top: 18px;
+    padding: 11px 20px;
+}
+
+/* Dashboard Cards */
+
+.dashboard-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.dashboard-card {
+    background-color: white;
+    padding: 22px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    border-left: 5px solid;
+}
+
+.dashboard-card h3 {
+    font-size: 15px;
+    margin-top: 0;
+    color: #526477;
+}
+
+.dashboard-card p {
+    font-size: 32px;
+    font-weight: bold;
+    margin-bottom: 0;
+}
+
+/* Card Colors */
+
+.dashboard-card.blue {
+    border-color: #2878c8;
+}
+
+.dashboard-card.green {
+    border-color: #16875a;
+}
+
+.dashboard-card.teal {
+    border-color: #159c9c;
+}
+
+.dashboard-card.purple {
+    border-color: #8055b5;
+}
+
+.dashboard-card.orange {
+    border-color: #e99427;
+}
+
+.dashboard-card.red {
+    border-color: #d64545;
+}
+
+/* Responsive Layout */
+
+@media (max-width: 768px) {
+    .dashboard-cards {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 480px) {
+    .dashboard-cards {
+        grid-template-columns: 1fr;
+    }
+}
+
