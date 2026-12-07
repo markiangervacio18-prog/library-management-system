@@ -7,6 +7,7 @@ error_reporting(E_ALL);
 //Redirects to login page if not logged in
 require_once "auth_check.php";
 require_once "db.php";
+csrf_abort_if_invalid();
 
 $message = "";
 
@@ -129,78 +130,312 @@ $books = $conn->query(
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <?php include "user_header.php"; ?>
 
-    <h1>Create Borrowing Transaction</h1>
+    <h1>Create Borrowing</h1>
 
-    <p><?php echo htmlspecialchars($message); ?></p>
+    <nav>
+        <a href="dashboard.php">Dashboard</a>
+        <a href="index.php">Book Inventory</a>
+        <a href="students.php">Students</a>
+        <a href="borrowings.php">Borrowings</a>
+        <?php if (($_SESSION["admin_role"] ?? "") === "super_admin"): ?>
+            <a href="manage_admins.php">Manage Admins</a>
+        <?php endif; ?>
+    </nav>
 
-    <form method="POST">
+    <?php if ($message !== ""): ?>
+        <?php $success_message = strpos($message, "successfully") !== false; ?>
+        <div class="borrow-message <?php echo $success_message ? "success" : "error"; ?>">
+            <?php echo htmlspecialchars($message); ?>
+        </div>
+    <?php endif; ?>
 
-        <label>Select Student:</label><br>
+    <form method="POST" id="borrowing-form">
+        <?php csrf_field(); ?>
 
-        <select name="student_id" required>
-            <option value="">Choose a student</option>
+        <div class="borrowing-layout">
+            <section class="borrowing-panel">
+                <div class="borrowing-panel-header">
+                    <span class="step-number">1</span>
+                    <div>
+                        <h2>Select Student</h2>
+                        <p>Search by name or student number.</p>
+                    </div>
+                </div>
 
-            <?php while ($student = $students->fetch_assoc()) { ?>
+                <input
+                    type="search"
+                    id="student-search"
+                    class="borrow-search"
+                    placeholder="Search student name or number..."
+                    list="student-list"
+                    autocomplete="off"
+                >
 
-                <option value="<?php echo $student['student_id']; ?>">
+                <datalist id="student-list">
                     <?php
-                    echo htmlspecialchars(
-                        $student['first_name'] . " " .
-                        $student['last_name'] . " (" .
-                        $student['student_number'] . ")"
-                    );
+                    $students->data_seek(0);
+                    while ($student = $students->fetch_assoc()):
+                        $student_name = $student["first_name"] . " " . $student["last_name"];
+                        $student_label = $student_name . " (" . $student["student_number"] . ")";
                     ?>
-                </option>
+                        <option
+                            value="<?php echo htmlspecialchars($student_label); ?>"
+                            data-student-id="<?php echo $student["student_id"]; ?>"
+                        ></option>
+                    <?php endwhile; ?>
+                </datalist>
 
-            <?php } ?>
+                <input type="hidden" name="student_id" id="student-id" value="0">
+                <p id="student-selection-status" class="selection-status">
+                    No student selected
+                </p>
 
-        </select>
+                <div class="borrowing-summary" id="borrowing-summary">
+                    <h3>Borrowing Summary</h3>
+                    <p id="summary-student">Student: Not selected</p>
+                    <p id="summary-count">Selected books: 0</p>
+                    <p id="summary-copies">Total copies: 0</p>
+                    <p>Due date: 7 days after borrowing</p>
+                </div>
+            </section>
 
-        <br><br>
+            <section class="borrowing-panel book-selection-panel">
+                <div class="borrowing-panel-header">
+                    <span class="step-number">2</span>
+                    <div>
+                        <h2>Select Books</h2>
+                        <p>Search the inventory and choose copy quantities.</p>
+                    </div>
+                </div>
 
-        <label>Select Books:</label>
+                <div class="book-search-row">
+                    <input
+                        type="search"
+                        id="book-search"
+                        class="borrow-search"
+                        placeholder="Search title, author, ISBN, or category..."
+                        autocomplete="off"
+                        aria-label="Search books"
+                    >
+                    <button type="button" id="book-search-button" class="book-search-button">
+                        Search
+                    </button>
+                </div>
 
-        <p>Select one or more books.</p>
+                <div class="book-search-meta">
+                    <span id="book-result-count">0 books</span>
+                    <button type="button" id="clear-book-search" class="text-button">Clear search</button>
+                </div>
 
-        <?php
-$books_result = $conn->query(
-    "SELECT * FROM books ORDER BY title ASC"
-);
+                <div class="borrow-book-grid" id="borrow-book-grid">
+                    <?php
+                    $books_result = $conn->query(
+                        "SELECT * FROM books ORDER BY title ASC"
+                    );
 
-while ($book = $books_result->fetch_assoc()) {
-?>
-    <div>
-        <label>
-            <?php echo htmlspecialchars($book['title']); ?>
-        </label>
+                    while ($book = $books_result->fetch_assoc()):
+                        $available = (int)$book["available_copies"];
+                        $out_of_stock = $available === 0;
+                        $search_text =
+                            $book["title"] . " " .
+                            $book["author"] . " " .
+                            ($book["isbn"] ?? "") . " " .
+                            ($book["category"] ?? "");
+                    ?>
+                        <article
+                            class="borrow-book-card <?php echo $out_of_stock ? "out-of-stock" : ""; ?>"
+                            data-search="<?php echo htmlspecialchars(strtolower($search_text)); ?>"
+                        >
+                            <div class="borrow-book-details">
+                                <h3><?php echo htmlspecialchars($book["title"]); ?></h3>
+                                <p class="book-author"><?php echo htmlspecialchars($book["author"]); ?></p>
+                                <?php if (!empty($book["isbn"])): ?>
+                                    <p class="book-isbn">ISBN: <?php echo htmlspecialchars($book["isbn"]); ?></p>
+                                <?php endif; ?>
+                            </div>
 
-        <p>
-            Available:
-            <?php echo $book['available_copies']; ?>
-        </p>
+                            <div class="book-availability">
+                                <span class="availability-badge <?php echo $available <= 2 && !$out_of_stock ? "low" : ($out_of_stock ? "none" : "available"); ?>">
+                                    <?php echo $out_of_stock ? "Out of stock" : $available . " available"; ?>
+                                </span>
+                            </div>
 
-        <input
-            type="number"
-            name="book_quantities[<?php echo $book['book_id']; ?>]"
-            min="0"
-            max="<?php echo $book['available_copies']; ?>"
-            value="0"
-            <?php echo $book['available_copies'] == 0 ? 'disabled' : ''; ?>
-        >
-    </div>
-    <hr>
-<?php
-} ?>
-        <br>
+                            <div class="quantity-picker">
+                                <button
+                                    type="button"
+                                    class="quantity-button decrease"
+                                    data-book-id="<?php echo $book["book_id"]; ?>"
+                                    <?php echo $out_of_stock ? "disabled" : ""; ?>
+                                >-</button>
+                                <input
+                                    type="number"
+                                    class="book-quantity"
+                                    name="book_quantities[<?php echo $book["book_id"]; ?>]"
+                                    data-title="<?php echo htmlspecialchars($book["title"]); ?>"
+                                    min="0"
+                                    max="<?php echo $available; ?>"
+                                    value="0"
+                                    <?php echo $out_of_stock ? "disabled" : ""; ?>
+                                >
+                                <button
+                                    type="button"
+                                    class="quantity-button increase"
+                                    data-book-id="<?php echo $book["book_id"]; ?>"
+                                    <?php echo $out_of_stock ? "disabled" : ""; ?>
+                                >+</button>
+                            </div>
+                        </article>
+                    <?php endwhile; ?>
+                </div>
 
-        <button type="submit">Confirm Borrowing</button>
+                <div id="no-book-results" class="no-book-results" hidden>
+                    <strong>No books found</strong>
+                    <p>Try another title, author, ISBN, or category.</p>
+                </div>
+            </section>
+        </div>
 
+        <div class="borrowing-actions">
+            <a href="borrowings.php" class="secondary-link">Cancel</a>
+            <button type="submit" id="confirm-borrowing" class="confirm-borrowing" disabled>
+                Confirm Borrowing
+            </button>
+        </div>
     </form>
 
-    <br>
+    <script>
+        const studentSearch = document.getElementById("student-search");
+        const studentIdInput = document.getElementById("student-id");
+        const studentStatus = document.getElementById("student-selection-status");
+        const summaryStudent = document.getElementById("summary-student");
+        const summaryCount = document.getElementById("summary-count");
+        const summaryCopies = document.getElementById("summary-copies");
+        const confirmButton = document.getElementById("confirm-borrowing");
+        const bookSearch = document.getElementById("book-search");
+        const bookSearchButton = document.getElementById("book-search-button");
+        const bookCards = Array.from(document.querySelectorAll(".borrow-book-card"));
+        const resultCount = document.getElementById("book-result-count");
+        const clearSearch = document.getElementById("clear-book-search");
+        const noBookResults = document.getElementById("no-book-results");
 
-    <a href="borrowings.php">Back to Borrowing Records</a>
+        function updateConfirmState() {
+            const studentSelected = studentIdInput.value !== "0";
+            const quantityInputs = Array.from(document.querySelectorAll(".book-quantity"));
+            const selectedInputs = quantityInputs.filter(input => Number(input.value) > 0);
+            const totalCopies = selectedInputs.reduce(
+                (total, input) => total + Number(input.value),
+                0
+            );
+
+            confirmButton.disabled = !(studentSelected && totalCopies > 0);
+            summaryCount.textContent = "Selected books: " + selectedInputs.length;
+            summaryCopies.textContent = "Total copies: " + totalCopies;
+
+            return totalCopies;
+        }
+
+        studentSearch.addEventListener("input", function () {
+            const options = Array.from(document.querySelectorAll("#student-list option"));
+            const match = options.find(
+                option => option.value.toLowerCase() === studentSearch.value.toLowerCase()
+            );
+
+            if (match) {
+                studentIdInput.value = match.dataset.studentId;
+                studentStatus.textContent = "Selected: " + match.value;
+                summaryStudent.textContent = "Student: " + match.value;
+            } else {
+                studentIdInput.value = "0";
+                studentStatus.textContent =
+                    studentSearch.value ? "Choose a student from the suggestions" : "No student selected";
+                summaryStudent.textContent = "Student: Not selected";
+            }
+
+            updateConfirmState();
+        });
+
+        function filterBooks() {
+            const query = bookSearch.value
+                .trim()
+                .toLowerCase()
+                .replace(/\s+/g, " ");
+            let visibleCount = 0;
+
+            bookCards.forEach(card => {
+                const cardSearchText = (card.dataset.search || "")
+                    .toLowerCase()
+                    .replace(/\s+/g, " ");
+                const matches = !query || cardSearchText.includes(query);
+                card.hidden = !matches;
+                if (matches) visibleCount++;
+            });
+
+            resultCount.textContent = visibleCount + (visibleCount === 1 ? " book" : " books");
+            noBookResults.hidden = visibleCount !== 0 || query === "";
+
+            document.getElementById("borrow-book-grid").hidden =
+                visibleCount === 0 && query !== "";
+        }
+
+        bookSearch.addEventListener("input", filterBooks);
+        bookSearch.addEventListener("keydown", function (event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                filterBooks();
+                document.getElementById("borrow-book-grid").scrollIntoView({
+                    behavior: "smooth",
+                    block: "nearest"
+                });
+            }
+        });
+
+        bookSearchButton.addEventListener("click", function () {
+            filterBooks();
+            bookSearch.focus();
+        });
+
+        clearSearch.addEventListener("click", function () {
+            bookSearch.value = "";
+            filterBooks();
+            bookSearch.focus();
+        });
+
+        document.querySelectorAll(".quantity-button").forEach(button => {
+            button.addEventListener("click", function () {
+                const card = button.closest(".borrow-book-card");
+                const input = card.querySelector(".book-quantity");
+                const current = Number(input.value) || 0;
+                const maximum = Number(input.max);
+                const change = button.classList.contains("increase") ? 1 : -1;
+
+                input.value = Math.max(0, Math.min(maximum, current + change));
+                card.classList.toggle("selected", Number(input.value) > 0);
+                updateConfirmState();
+            });
+        });
+
+        document.querySelectorAll(".book-quantity").forEach(input => {
+            input.addEventListener("input", function () {
+                const maximum = Number(input.max);
+                let quantity = Number(input.value);
+
+                if (!Number.isFinite(quantity) || quantity < 0) quantity = 0;
+                if (quantity > maximum) quantity = maximum;
+
+                input.value = quantity;
+                input.closest(".borrow-book-card").classList.toggle(
+                    "selected",
+                    quantity > 0
+                );
+                updateConfirmState();
+            });
+        });
+
+        filterBooks();
+        updateConfirmState();
+    </script>
 
 </body>
 </html>

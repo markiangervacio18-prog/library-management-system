@@ -1,11 +1,12 @@
-# Private database connection
-db.php
-
-# Temporary admin account creator
-create_admin.php
-
-# Environment secrets
+# Environment and private configuration
 .env
+.env.*
 
-# Logs and backups
+# Backups and temporary files
+*.bak
+*.tmp
 *.log
+
+# Operating system files
+.DS_Store
+Thumbs.db

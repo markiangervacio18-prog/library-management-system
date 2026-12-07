@@ -2,6 +2,7 @@
 
 require_once "auth_check.php";
 require_once "db.php";
+csrf_abort_if_invalid();
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 

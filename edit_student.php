@@ -7,15 +7,15 @@ ini_set('display_startup_errors', 1);
 //Redirects to login page if not logged in
 require_once "auth_check.php";
 require_once "db.php";
-
-$id = (int)($_GET["id"] ?? 0);
-require_once "db.php";
+csrf_abort_if_invalid();
 
 $id = (int)($_GET["id"] ?? 0);
 
 if ($id <= 0) {
     die("Invalid student ID.");
 }
+
+$error_message = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
@@ -25,42 +25,51 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $last_name = trim($_POST["last_name"]);
     $student_number = trim($_POST["student_number"]);
     $course = trim($_POST["course"]);
-    $year_level = trim($_POST["year_level"]);
+    $year_level_input = trim($_POST["year_level"] ?? "");
     $contact_number = trim($_POST["contact_number"]);
 
     if ($first_name == "" || $last_name == "" || $student_number == "") {
-        die("Please fill in all required fields.");
-    }
-
-    $year_level = ($year_level == "") ? null : (int)$year_level;
-
-    $sql = "UPDATE students
-            SET first_name = ?, last_name = ?,
-                student_number = ?, course = ?,
-                year_level = ?, contact_number = ?
-            WHERE student_id = ?";
-
-    $stmt = $conn->prepare($sql);
-
-    $stmt->bind_param(
-        "ssssisi",
-        $first_name,
-        $last_name,
-        $student_number,
-        $course,
-        $year_level,
-        $contact_number,
-        $id
-    );
-
-    if ($stmt->execute()) {
-        header("Location: students.php");
-        exit();
+        $error_message = "Please fill in all required fields.";
+    } elseif (
+        $year_level_input !== "" &&
+        (
+            filter_var($year_level_input, FILTER_VALIDATE_INT) === false ||
+            (int)$year_level_input < 1 ||
+            (int)$year_level_input > 4
+        )
+    ) {
+        $error_message = "Year level must be between 1 and 4.";
     } else {
-        echo "Unable to update student. Check if the student number already exists.";
-    }
+        $year_level = $year_level_input === "" ? null : (int)$year_level_input;
 
-    $stmt->close();
+        $sql = "UPDATE students
+                SET first_name = ?, last_name = ?,
+                    student_number = ?, course = ?,
+                    year_level = ?, contact_number = ?
+                WHERE student_id = ?";
+
+        $stmt = $conn->prepare($sql);
+
+        $stmt->bind_param(
+            "ssssisi",
+            $first_name,
+            $last_name,
+            $student_number,
+            $course,
+            $year_level,
+            $contact_number,
+            $id
+        );
+
+        if ($stmt->execute()) {
+            header("Location: students.php");
+            exit();
+        } else {
+            $error_message = "Unable to update student. Check if the student number already exists.";
+        }
+
+        $stmt->close();
+    }
 }
 
 $sql = "SELECT * FROM students WHERE student_id = ?";
@@ -87,49 +96,157 @@ $stmt->close();
 </head>
 <body>
 
-    <h1>Edit Student Information</h1>
+    <?php include "user_header.php"; ?>
 
-    <form method="POST">
+    <nav>
+        <a href="dashboard.php">Dashboard</a>
+        <a href="index.php">Book Inventory</a>
+        <a href="students.php">Students</a>
+        <a href="borrowings.php">Borrowings</a>
+        <?php if (($_SESSION["admin_role"] ?? "") === "super_admin"): ?>
+            <a href="manage_admins.php">Manage Admins</a>
+        <?php endif; ?>
+    </nav>
 
-        <input type="hidden" name="student_id"
-               value="<?php echo $student['student_id']; ?>">
+    <div class="edit-student-page-header">
+        <div>
+            <p class="page-eyebrow">Student Directory</p>
+            <h1>Edit Student</h1>
+            <p class="page-description">Update the student's personal and academic information.</p>
+        </div>
+        <a href="students.php" class="history-back-link">← Back to Students</a>
+    </div>
 
-        <label>First Name:</label><br>
-        <input type="text" name="first_name"
-        value="<?php echo htmlspecialchars($student['first_name']); ?>" required>
-        <br><br>
+    <div class="edit-student-layout">
+        <aside class="edit-student-profile">
+            <span class="student-avatar edit-student-avatar">
+                <?php echo htmlspecialchars(
+                    strtoupper(substr($student["first_name"], 0, 1) . substr($student["last_name"], 0, 1))
+                ); ?>
+            </span>
+            <h2><?php echo htmlspecialchars($student["first_name"] . " " . $student["last_name"]); ?></h2>
+            <span class="edit-profile-id">Student ID #<?php echo htmlspecialchars($student["student_id"]); ?></span>
+            <div class="edit-profile-divider"></div>
+            <p><span>Student number</span><strong><?php echo htmlspecialchars($student["student_number"]); ?></strong></p>
+            <p><span>Course</span><strong><?php echo htmlspecialchars($student["course"] ?: "Not specified"); ?></strong></p>
+            <p><span>Year level</span><strong><?php echo $student["year_level"] !== null ? "Year " . htmlspecialchars($student["year_level"]) : "Not specified"; ?></strong></p>
+        </aside>
 
-        <label>Last Name:</label><br>
-        <input type="text" name="last_name"
-        value="<?php echo htmlspecialchars($student['last_name']); ?>" required>
-        <br><br>
+        <form method="POST" class="edit-student-form">
+            <?php csrf_field(); ?>
+            <input type="hidden" name="student_id"
+                   value="<?php echo $student['student_id']; ?>">
 
-        <label>Student Number:</label><br>
-        <input type="text" name="student_number"
-        value="<?php echo htmlspecialchars($student['student_number']); ?>" required>
-        <br><br>
+            <?php if ($error_message !== ""): ?>
+                <div class="student-form-error">
+                    <?php echo htmlspecialchars($error_message); ?>
+                </div>
+            <?php endif; ?>
 
-        <label>Course:</label><br>
-        <input type="text" name="course"
-        value="<?php echo htmlspecialchars($student['course'] ?? ''); ?>">
-        <br><br>
+            <section class="student-form-section">
+                <div class="student-form-section-heading">
+                    <span class="student-form-section-icon">01</span>
+                    <div>
+                        <h2>Personal Information</h2>
+                        <p>Update the student's name and identification number.</p>
+                    </div>
+                </div>
 
-        <label>Year Level:</label><br>
-        <input type="number" name="year_level"
-        value="<?php echo htmlspecialchars($student['year_level'] ?? ''); ?>">
-        <br><br>
+                <div class="student-form-grid">
+                    <div class="student-form-field">
+                        <label for="first-name">First name <span>*</span></label>
+                        <input
+                            id="first-name"
+                            type="text"
+                            name="first_name"
+                            value="<?php echo htmlspecialchars($student['first_name']); ?>"
+                            autocomplete="given-name"
+                            required
+                        >
+                    </div>
 
-        <label>Contact Number:</label><br>
-        <input type="text" name="contact_number"
-        value="<?php echo htmlspecialchars($student['contact_number'] ?? ''); ?>">
-        <br><br>
+                    <div class="student-form-field">
+                        <label for="last-name">Last name <span>*</span></label>
+                        <input
+                            id="last-name"
+                            type="text"
+                            name="last_name"
+                            value="<?php echo htmlspecialchars($student['last_name']); ?>"
+                            autocomplete="family-name"
+                            required
+                        >
+                    </div>
 
-        <button type="submit">Save Changes</button>
+                    <div class="student-form-field student-form-field-full">
+                        <label for="student-number">Student number <span>*</span></label>
+                        <input
+                            id="student-number"
+                            type="text"
+                            name="student_number"
+                            value="<?php echo htmlspecialchars($student['student_number']); ?>"
+                            required
+                        >
+                    </div>
+                </div>
+            </section>
 
-    </form>
+            <section class="student-form-section">
+                <div class="student-form-section-heading">
+                    <span class="student-form-section-icon">02</span>
+                    <div>
+                        <h2>Academic & Contact Details</h2>
+                        <p>Course, year level, and an optional contact number.</p>
+                    </div>
+                </div>
 
-    <br>
-    <a href="students.php">Cancel</a>
+                <div class="student-form-grid">
+                    <div class="student-form-field">
+                        <label for="course">Course</label>
+                        <input
+                            id="course"
+                            type="text"
+                            name="course"
+                            value="<?php echo htmlspecialchars($student['course'] ?? ''); ?>"
+                            placeholder="e.g. Information Technology"
+                        >
+                    </div>
+
+                    <div class="student-form-field">
+                        <label for="year-level">Year level</label>
+                        <input
+                            id="year-level"
+                            type="number"
+                            name="year_level"
+                            min="1"
+                            max="4"
+                            value="<?php echo htmlspecialchars($student['year_level'] ?? ''); ?>"
+                            placeholder="1–4"
+                        >
+                    </div>
+
+                    <div class="student-form-field student-form-field-full">
+                        <label for="contact-number">Contact number</label>
+                        <input
+                            id="contact-number"
+                            type="tel"
+                            name="contact_number"
+                            value="<?php echo htmlspecialchars($student['contact_number'] ?? ''); ?>"
+                            autocomplete="tel"
+                            placeholder="Optional"
+                        >
+                    </div>
+                </div>
+            </section>
+
+            <div class="student-form-footer">
+                <p><span>*</span> Required fields</p>
+                <div>
+                    <a href="students.php" class="student-form-cancel">Cancel</a>
+                    <button type="submit" class="student-form-save">Save Changes</button>
+                </div>
+            </div>
+        </form>
+    </div>
 
 </body>
 </html>

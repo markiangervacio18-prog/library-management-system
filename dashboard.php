@@ -54,56 +54,146 @@ $total_overdue = $overdue->fetch_assoc()["total"];
     <title>Library Dashboard</title>
     <link rel="stylesheet" href="style.css">
 </head>
+<body>
 
-    <h1>Library Management System</h1>
-    
+<?php include "user_header.php"; ?>
+
     <nav>
-    <a href="dashboard.php">Dashboard</a>
-    <a href="index.php">Book Inventory</a>
-    <a href="students.php">Students</a>
-    <a href="borrowings.php">Borrowings</a>
-    <a href="logout.php">Logout</a>
-</nav>
+        <a href="dashboard.php">Dashboard</a>
+        <a href="index.php">Book Inventory</a>
+        <a href="students.php">Students</a>
+        <a href="borrowings.php">Borrowings</a>
+        <?php if (($_SESSION["admin_role"] ?? "") === "super_admin"): ?>
+            <a href="manage_admins.php">Manage Admins</a>
+        <?php endif; ?>
+        <a href="logout.php">Logout</a>
+    </nav>
 
-    <h2>Dashboard</h2>
+    <header class="dashboard-page-header">
+        <div>
+            <p class="page-eyebrow">Library Overview</p>
+            <h1>Dashboard</h1>
+            <p class="page-description">A quick view of your collection, students, and current borrowing activity.</p>
+        </div>
+        <a href="create_borrowing.php" class="button-link dashboard-primary-action">
+            + Create Borrowing
+        </a>
+    </header>
 
-<h3>Library Overview</h3>
+    <section class="dashboard-section">
+        <div class="dashboard-section-heading">
+            <div>
+                <h2>At a glance</h2>
+                <p>Current library totals and circulation status.</p>
+            </div>
+        </div>
 
-<div class="dashboard-cards">
+        <div class="dashboard-cards">
+            <article class="dashboard-card blue">
+                <div class="dashboard-card-heading">
+                    <span class="dashboard-icon">BK</span>
+                    <span class="dashboard-card-label">Collection</span>
+                </div>
+                <h3>Total Book Titles</h3>
+                <p><?php echo number_format((int)$total_books); ?></p>
+                <span class="dashboard-card-footnote">Unique titles in the catalog</span>
+            </article>
 
-    <div class="dashboard-card blue">
-        <h3>Total Book Titles</h3>
-        <p><?php echo $total_books; ?></p>
-    </div>
+            <article class="dashboard-card green">
+                <div class="dashboard-card-heading">
+                    <span class="dashboard-icon">CP</span>
+                    <span class="dashboard-card-label">Inventory</span>
+                </div>
+                <h3>Total Physical Copies</h3>
+                <p><?php echo number_format((int)$total_copies); ?></p>
+                <span class="dashboard-card-footnote">Copies owned by the library</span>
+            </article>
 
-    <div class="dashboard-card green">
-        <h3>Total Physical Copies</h3>
-        <p><?php echo $total_copies; ?></p>
-    </div>
+            <article class="dashboard-card teal">
+                <div class="dashboard-card-heading">
+                    <span class="dashboard-icon">AV</span>
+                    <span class="dashboard-card-label">In stock</span>
+                </div>
+                <h3>Available Copies</h3>
+                <p><?php echo number_format((int)$available_copies); ?></p>
+                <span class="dashboard-card-footnote">Ready to be borrowed</span>
+            </article>
 
-    <div class="dashboard-card teal">
-        <h3>Available Copies</h3>
-        <p><?php echo $available_copies; ?></p>
-    </div>
+            <article class="dashboard-card purple">
+                <div class="dashboard-card-heading">
+                    <span class="dashboard-icon">ST</span>
+                    <span class="dashboard-card-label">Community</span>
+                </div>
+                <h3>Registered Students</h3>
+                <p><?php echo number_format((int)$total_students); ?></p>
+                <span class="dashboard-card-footnote">Students registered in the system</span>
+            </article>
 
-    <div class="dashboard-card purple">
-        <h3>Registered Students</h3>
-        <p><?php echo $total_students; ?></p>
-    </div>
+            <article class="dashboard-card orange">
+                <div class="dashboard-card-heading">
+                    <span class="dashboard-icon">BR</span>
+                    <span class="dashboard-card-label">On loan</span>
+                </div>
+                <h3>Active Borrowings</h3>
+                <p><?php echo number_format((int)$active_borrowings); ?></p>
+                <span class="dashboard-card-footnote">Transactions not yet returned</span>
+            </article>
 
-    <div class="dashboard-card orange">
-        <h3>Active Borrowings</h3>
-        <p><?php echo $active_borrowings; ?></p>
-    </div>
+            <article class="dashboard-card red">
+                <div class="dashboard-card-heading">
+                    <span class="dashboard-icon">OD</span>
+                    <span class="dashboard-card-label">
+                        <?php echo (int)$total_overdue > 0 ? "Needs attention" : "On track"; ?>
+                    </span>
+                </div>
+                <h3>Overdue Transactions</h3>
+                <p><?php echo number_format((int)$total_overdue); ?></p>
+                <span class="dashboard-card-footnote">
+                    <?php echo (int)$total_overdue > 0
+                        ? "Please review overdue items"
+                        : "No overdue transactions"; ?>
+                </span>
+            </article>
+        </div>
+    </section>
 
-    <div class="dashboard-card red">
-        <h3>Overdue Transactions</h3>
-        <p><?php echo $total_overdue; ?></p>
-    </div>
+    <section class="dashboard-quick-section">
+        <div class="dashboard-section-heading">
+            <div>
+                <h2>Quick actions</h2>
+                <p>Jump directly to a common library task.</p>
+            </div>
+        </div>
 
-<div class="dashboard-cards">
+        <div class="dashboard-quick-links">
+            <a href="index.php" class="dashboard-quick-link">
+                <span class="quick-link-icon">01</span>
+                <span>
+                    <strong>Manage books</strong>
+                    <small>Search the catalog and update inventory</small>
+                </span>
+                <span class="quick-link-arrow">→</span>
+            </a>
 
-    <hr>
+            <a href="students.php" class="dashboard-quick-link">
+                <span class="quick-link-icon">02</span>
+                <span>
+                    <strong>Manage students</strong>
+                    <small>View student records and borrowing history</small>
+                </span>
+                <span class="quick-link-arrow">→</span>
+            </a>
+
+            <a href="borrowings.php" class="dashboard-quick-link">
+                <span class="quick-link-icon">03</span>
+                <span>
+                    <strong>Review borrowings</strong>
+                    <small>Manage returns, due dates, and fine payments</small>
+                </span>
+                <span class="quick-link-arrow">→</span>
+            </a>
+        </div>
+    </section>
 
 </body>
 </html>
